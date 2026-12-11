@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f3f1">
+  <title>孵化场车辆台账</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="top wrap">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        孵化场车辆台账
+      </a>
+      <span class="engine"><i></i> YOLO 录像识别</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div>
+        <h1>车辆到访记录</h1>
+        <p>从入口录像提取进出场时间、车型和车辆照片。</p>
+      </div>
+      <div class="main-actions">
+        <button id="demo" class="button secondary" type="button">试跑样片</button>
+        <label id="upload-label" class="button primary">
+          <span aria-hidden="true" class="plus">+</span> 上传录像
+          <input id="upload" type="file" accept=".mp4,.mov,.avi,.mkv,.webm,.m4v,video/*">
+        </label>
+      </div>
+    </section>
+    <p id="message" class="message" role="status" hidden></p>
+    <div class="workspace">
+      <section class="panel setup" aria-labelledby="gate-title">
+        <div class="panel-heading">
+          <h2 id="gate-title">入口机位</h2>
+          <span id="job-status" class="status">待上传</span>
+        </div>
+        <label class="sr-only" for="jobs">选择录像</label>
+        <select id="jobs" class="job-select">
+          <option value="">选择录像</option>
+        </select>
+        <div id="view" class="view">
+          <div id="view-empty">上传或选择一段入口录像</div>
+          <img id="frame" alt="入口录像首帧" hidden>
+          <canvas id="gate" aria-label="在画面上依次点击入口线两端和场内位置" hidden></canvas>
+          <span id="image-tag" class="image-tag" hidden>录像首帧</span>
+        </div>
+        <p id="gate-help" class="gate-help">在首帧上标出车辆进场的位置。</p>
+        <div id="setup-controls" class="setup-controls" hidden>
+          <label for="start-time">录像开始时间 <span>选填 · 北京时间</span></label>
+          <input id="start-time" type="datetime-local" step="1">
+          <div class="setup-buttons">
+            <button id="reset-gate" class="button secondary" type="button">重画入口</button>
+            <button id="analyze" class="button primary" type="button" disabled>开始识别</button>
+          </div>
+        </div>
+        <div id="run-progress" hidden>
+          <progress id="progress" max="100" value="0"></progress>
+          <p id="progress-label" aria-live="polite"></p>
+        </div>
+        <p id="credit" class="credit" hidden></p>
+      </section>
+
+      <section class="panel ledger" aria-labelledby="ledger-title">
+        <div class="panel-heading">
+          <h2 id="ledger-title">到场台账</h2>
+          <span id="time-mode" class="quiet">录像时间</span>
+        </div>
+        <div class="summary" aria-label="车辆数量">
+          <div><span>进场</span><strong id="arrivals">—</strong></div>
+          <div><span>离场</span><strong id="departures">—</strong></div>
+          <div><span>货车</span><strong id="trucks">—</strong></div>
+          <div><span>小客车</span><strong id="cars">—</strong></div>
+        </div>
+        <div id="filters" class="filters" aria-label="筛选车型">
+          <button type="button" data-kind="all" aria-pressed="true">全部</button>
+          <button type="button" data-kind="truck" aria-pressed="false">货车</button>
+          <button type="button" data-kind="car" aria-pressed="false">小客车</button>
+          <button type="button" data-kind="unknown" aria-pressed="false">待确认</button>
+        </div>
+        <div id="records" class="records" aria-live="polite"></div>
+        <template id="record-template">
+          <article class="record">
+            <button class="photo-button" type="button"><img alt="车辆抓拍" loading="lazy"></button>
+            <dl class="record-times">
+              <div class="arrival-time">
+                <dt>进场时间</dt>
+                <dd><time></time><span class="record-date"></span></dd>
+              </div>
+              <div class="departure-time">
+                <dt>离场时间</dt>
+                <dd><time></time><span class="record-date"></span></dd>
+              </div>
+            </dl>
+            <label class="record-kind">
+              <span class="sr-only">修改车型</span>
+              <select>
+                <option value="truck">货车</option>
+                <option value="car">小客车</option>
+                <option value="unknown">待确认</option>
+              </select>
+            </label>
+          </article>
+        </template>
+      </section>
+    </div>
+  </main>
+  <dialog id="photo-dialog">
+    <div class="dialog-top">
+      <strong>车辆照片</strong>
+      <form method="dialog"><button class="button secondary" type="submit">关闭</button></form>
+    </div>
+    <img alt="车辆抓拍大图">
+  </dialog>
+</body>
+</html>

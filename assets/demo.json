@@ -1,0 +1,22 @@
+{
+  "file": "prague.ogv",
+  "points": [
+    [
+      0.23,
+      0.72
+    ],
+    [
+      0.99,
+      0.72
+    ],
+    [
+      0.65,
+      0.94
+    ]
+  ],
+  "credit": {
+    "name": "Juan de Vojníkov / Wikimedia Commons",
+    "url": "https://commons.wikimedia.org/wiki/File:Praha,_provoz_v_ulici_Legerova_nedaleko_Nuselského_mostu.ogv",
+    "license": "CC BY-SA 3.0"
+  }
+}

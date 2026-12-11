@@ -1,0 +1,22 @@
+{
+  "file": "trucks.mp4",
+  "points": [
+    [
+      0.55,
+      0.16
+    ],
+    [
+      0.55,
+      0.96
+    ],
+    [
+      0.72,
+      0.65
+    ]
+  ],
+  "credit": {
+    "name": "Fiver, der Hellseher / Wikimedia Commons",
+    "url": "https://commons.wikimedia.org/wiki/File:Verkehr_auf_Autobahn_A4_bei_Bautzen_(1).webm",
+    "license": "CC BY-SA 4.0（裁剪、转码）"
+  }
+}

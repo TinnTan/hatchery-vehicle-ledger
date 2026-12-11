@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>车牌抓拍测试</title>
+<style>
+:root{color-scheme:light;--text:#142923;--muted:#4b6258;--green:#17664b;--line:#dce7df}
+*{box-sizing:border-box}body{background:#f2f6f2;color:var(--text);margin:0;font:16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:760px;margin:auto;padding:28px 16px 42px}h1{font-size:clamp(28px,6vw,42px);margin:10px 0 16px}p{line-height:1.55;margin:9px 0}.image{aspect-ratio:16/9;background:#152620;border-radius:16px;overflow:hidden;display:grid;place-items:center}.image img{width:100%;height:auto;display:block}.image img:not([src]){visibility:hidden}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}button{font:inherit;font-weight:650;min-height:44px;background:white;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px 13px}button:disabled{opacity:.5}.primary{background:var(--green);color:white;width:100%;border:0}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}.muted{color:var(--muted);font-size:14px}input{width:100%;height:34px;accent-color:var(--green)}a{color:var(--green);display:inline-flex;align-items:center;min-height:44px}.status{font-size:14px;color:var(--muted)}
+.image{position:relative}#gate-markers{position:absolute;inset:0;pointer-events:none}#gate-markers span{position:absolute;translate:-50% -50%;background:#ffe97a;color:#142923;border-radius:20px;padding:4px 8px}article{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}article img{max-width:min(100%,520px);border-radius:8px}h2,h3{margin:4px 0 10px}[hidden]{display:none!important}</style>
+</head>
+<body><main>
+<div id="status" class="status" role="status">正在连接摄像头</div>
+<h1>车牌抓拍测试</h1>
+<div class="image" id="stage"><img id="image" alt="摄像头画面"><div id="gate-markers"></div></div>
+<section class="panel">
+<button id="capture" class="primary" disabled>开始抓拍 · 10 秒</button>
+<p id="guide" class="muted">确认车辆会经过画面中央，再开始抓拍。</p>
+<div id="review" hidden>
+<label for="index" id="position">第 1 帧</label>
+<input id="index" type="range" min="0" max="0" value="0">
+<div class="row"><button id="prev">上一帧</button><a id="zoom">打开原图</a><button id="next">下一帧</button></div><div class="row"><button id="mark-gate">标记过门位置</button><button id="analyze-capture" disabled>分析这次抓拍</button></div>
+</div>
+</section>
+<section class="panel" aria-labelledby="analysis-heading">
+<h2 id="analysis-heading">过车记录</h2>
+<button id="sample" class="primary">分析货车测试录像</button>
+<p id="analysis-status" role="status" class="muted">样片可以直接试用。现场抓拍后，先标记入口再分析。</p>
+<p id="analysis-metrics" class="muted"></p>
+<div id="records"></div>
+<a id="attribution" hidden></a>
+</section>
+</main>
+<script>
+const el = (id) => document.getElementById(id);
+const image = el('image');
+let mode = 'live', count = 0, index = 0, starting = false, previewBusy = false;
+function showFrame(value) {
+  index = Math.max(0, Math.min(count - 1, Number(value)));
+  el('index').value = index;
+  el('position').textContent = '第 ' + (index + 1) + ' / ' + count + ' 帧';
+  el('prev').disabled = index === 0;
+  el('next').disabled = index === count - 1;
+  el('zoom').href = 'frame/' + index + '?t=' + Date.now();
+  image.src = el('zoom').href;
+}
+function enterReview(state) { currentCapture = state.capture_id; marking = false; resetGate();
+  mode = 'review';
+  count = state.count;
+  el('index').max = count - 1;
+  el('review').hidden = false;
+  el('status').textContent = '已抓到 ' + count + ' 帧';
+  el('guide').textContent = '拖动选帧，点「打开原图」放大检查车牌。实收 ' + (state.received_fps ?? '—') + ' 帧/秒。';
+  showFrame(Math.floor(count / 2));
+}
+el('capture').onclick = async () => {
+  starting = true;
+  el('capture').disabled = true;
+  try {
+    const response = await fetch('capture', {method:'POST'});
+    if (!response.ok) throw new Error('camera');
+    mode = 'recording';
+    el('review').hidden = true;
+    el('capture').textContent = '抓拍中';
+    el('guide').textContent = '让车按平常速度通过画面。';
+  } catch {
+    el('status').textContent = '摄像头暂时没有画面，请稍后再试';
+  } finally { starting = false; }
+};
+el('index').oninput = (event) => showFrame(event.target.value);
+el('prev').onclick = () => showFrame(index - 1);
+el('next').onclick = () => showFrame(index + 1);
+async function update() {
+  try {
+    const response = await fetch('state', {cache:'no-store'});
+    if (!response.ok) throw new Error('state');
+    const state = await response.json();
+    if (!starting) el('capture').disabled = !state.online || state.seconds_left > 0;
+    if (state.seconds_left > 0) {
+      mode = 'recording';
+      el('review').hidden = true;
+      el('status').textContent = '抓拍中 · 剩 ' + Math.ceil(state.seconds_left) + ' 秒';
+    } else {
+      el('capture').textContent = state.captured ? '重新抓拍 · 10 秒' : '开始抓拍 · 10 秒';
+      if (state.captured && state.count && mode !== 'review') enterReview(state);
+      else if (mode === 'recording' && !state.count) {
+        mode = 'live';
+        el('guide').textContent = '这次没有收到完整画面，请检查摄像头后重试。';
+      }
+      if (mode === 'live') el('status').textContent = state.online ? '实时预览' : '等待摄像头画面';
+    }
+    if (mode !== 'review' && state.online && !previewBusy) {
+      previewBusy = true;
+      image.onload = image.onerror = () => { previewBusy = false; };
+      image.src = 'live.jpg?t=' + Date.now();
+    }
+  } catch {
+    el('status').textContent = '页面与服务器的连接中断';
+    el('capture').disabled = true;
+  } finally { setTimeout(update, 275); }
+}
+
+let gatePoints = [];
+let currentCapture = null;
+let analysisPending = false;
+const stage = el('stage');
+function resetGate() {
+  gatePoints = [];
+  el('gate-markers').replaceChildren();
+  el('mark-gate').textContent = '标记过门位置';
+  el('analyze-capture').disabled = true;
+}
+let marking = false;
+el('mark-gate').onclick = () => {
+  resetGate();
+  marking = true;
+  el('mark-gate').textContent = '重新标记';
+  el('guide').textContent = '先点入口线的两端，再点一下场内。';
+};
+image.onclick = (event) => {
+  if (!marking || mode !== 'review') return;
+  const rect = image.getBoundingClientRect();
+  const point = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
+  if (point.some((value) => value < 0 || value > 1)) return;
+  gatePoints.push(point);
+  const marker = document.createElement('span');
+  marker.textContent = gatePoints.length;
+  marker.style.left = (event.clientX - stage.getBoundingClientRect().left) + 'px';
+  marker.style.top = (event.clientY - stage.getBoundingClientRect().top) + 'px';
+  el('gate-markers').append(marker);
+  if (gatePoints.length === 3) {
+    marking = false;
+    el('analyze-capture').disabled = analysisPending;
+    el('guide').textContent = '入口已标记，可以分析这次抓拍。';
+  }
+};
+const kinds = {car:'小客车', truck:'货车', unknown:'待确认'};
+function presentJob(job) {
+  const panel = el('records');
+  panel.replaceChildren();
+  const source = job.demo ? '测试录像' : '现场抓拍';
+  if (!job.records.length) {
+    panel.textContent = source + '没有检测到完整过门。可以检查入口线，或让车完整通过画面。';
+  }
+  for (const record of job.records) {
+    for (const [field, direction] of [['arrival','进场'],['departure','出场']]) {
+      const seconds = record[field + '_seconds'];
+      if (seconds == null) continue;
+      const card = document.createElement('article');
+      const heading = document.createElement('h3');
+      heading.textContent = direction + ' · ' + (kinds[record.kind] ?? '待确认');
+      card.append(heading);
+      const time = document.createElement('p');
+      const absolute = record[field];
+      time.textContent = absolute
+        ? new Date(absolute).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai', hour12:false})
+        : '录像第 ' + Number(seconds).toFixed(2) + ' 秒';
+      card.append(time);
+      if (record.photo) {
+        const link = document.createElement('a');
+        link.href = 'ledger/jobs/' + job.id + '/photo/' + record.photo;
+        const photo = document.createElement('img');
+        photo.src = link.href;
+        photo.alt = direction + '车辆抓拍图';
+        link.append(photo);
+        card.append(link);
+      }
+      panel.append(card);
+    }
+  }
+  const metrics = job.metrics ?? {};
+  const stats = [
+    metrics.input_fps != null && ('输入 ' + metrics.input_fps + ' 帧/秒'),
+    metrics.input_frames != null && ('输入 ' + metrics.input_frames + ' 帧'),
+    metrics.analyzed_frames != null && ('识别 ' + metrics.analyzed_frames + ' 帧'),
+    metrics.processing_seconds != null && ('处理 ' + metrics.processing_seconds + ' 秒'),
+  ].filter(Boolean);
+  el('analysis-status').textContent = source + ' · ' + panel.querySelectorAll('article').length + ' 条过门记录';
+  el('analysis-metrics').textContent = stats.join(' · ');
+  el('attribution').hidden = !job.credit;
+  if (job.credit) {
+    el('attribution').textContent = job.credit.name + ' · ' + job.credit.license;
+    el('attribution').href = job.credit.url;
+  }
+}
+async function requestJson(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || '分析服务暂时无法访问。');
+  return data;
+}
+async function watchJob(job) {
+  while (job.status === 'queued' || job.status === 'running') {
+    el('analysis-status').textContent = job.status === 'queued' ? '等待分析' : '正在分析 · ' + job.progress + '%';
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    job = await requestJson('ledger/jobs/' + job.id);
+  }
+  if (job.status !== 'done') throw new Error(job.error || '录像分析失败。');
+  presentJob(job);
+}
+async function runAnalysis(kind) {
+  analysisPending = true;
+  el('sample').disabled = el('analyze-capture').disabled = true;
+  el('analysis-status').textContent = '正在准备分析…';
+  el('analysis-metrics').textContent = '';
+  el('records').replaceChildren();
+  el('attribution').hidden = true;
+  try {
+    const options = {method:'POST'};
+    if (kind === 'capture') {
+      options.headers = {'Content-Type':'application/json'};
+      options.body = JSON.stringify({capture_id:currentCapture, points:gatePoints});
+    }
+    const job = await requestJson('ledger/safari/' + kind, options);
+    sessionStorage.setItem('hatchery-job', job.id);
+    await watchJob(job);
+  } catch (error) {
+    el('analysis-status').textContent = error.message;
+  } finally {
+    analysisPending = false;
+    el('sample').disabled = false;
+    el('analyze-capture').disabled = gatePoints.length !== 3;
+  }
+}
+el('sample').onclick = () => runAnalysis('sample');
+el('analyze-capture').onclick = () => runAnalysis('capture');
+const lastJob = new URLSearchParams(location.search).get('job') || sessionStorage.getItem('hatchery-job');
+if (lastJob && /^[a-f0-9]{32}$/.test(lastJob)) {
+  requestJson('ledger/jobs/' + lastJob).then(watchJob).catch(() => {});
+}
+
+update();
+</script></body></html>

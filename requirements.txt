@@ -1,0 +1,4 @@
+Flask==3.1.2
+opencv-python==5.1.0.95
+ultralytics==8.4.216
+lap>=0.5.12

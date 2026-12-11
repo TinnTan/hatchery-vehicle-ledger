@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+vendor/
+data/
+.env
+.env.*
+*.log
+safari_capture/camera.local.json
+assets/*
+!assets/demo.json
+!assets/demo-truck.json
+!assets/prague.ogv
+!assets/trucks.mp4

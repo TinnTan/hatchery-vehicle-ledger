@@ -1,0 +1,6 @@
+{
+  "user": "YOUR_PI_SSH_USER",
+  "known_hosts": "C:/path/to/known_hosts",
+  "identity_file": "C:/path/to/id_ed25519",
+  "host_key_alias": ""
+}
